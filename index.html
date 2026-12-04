@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MAPAR Search</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MAPAR">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1112" media="(prefers-color-scheme: dark)">
+<style>
+/* VOICE: clinical, calm, quick to read under pressure
+   IDEA: the red-tabbed protocol handbook, with an index you can ask
+   PICTURE: the search bar and the passage it finds are the picture
+   COLOUR and TYPE: white page, near-black ink, one protocol red; Public Sans
+   LAYOUT: one column, search sticky on top, results as page cards */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1112);--ink:light-dark(#15171a,#eceef0);--mut:light-dark(#5d636b,#9aa1a9);--line:light-dark(#e3e5e8,#272b30);--card:light-dark(#f6f7f8,#171a1d);--red:light-dark(#c8102e,#ff5a6e);--hl:light-dark(#ffe58a,#6b5410)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,16px)}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0 10px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tab{width:10px;height:28px;background:var(--red);border-radius:2px}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:800;flex:1}
+.src{font-size:13px;color:var(--mut);text-align:right}
+form{display:flex;gap:8px}
+#q{flex:1;height:50px;border:2px solid var(--ink);border-radius:12px;padding:0 14px;font-size:17px;background:var(--bg)}
+#go{background:var(--red);color:#fff;border:0;font-weight:600;height:50px}
+nav{display:flex;gap:6px;margin-top:10px;overflow-x:auto}
+nav button{min-height:36px;font-size:14px;padding:0 12px;border-radius:999px;flex:none}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top"><span class="tab" aria-hidden="true"></span><h1>MAPAR Search</h1><span class="src" id="src">No PDF yet</span></div>
+    <form id="f" role="search"><input id="q" type="search" placeholder="Ask a question… e.g. dose dantrolène" autocomplete="off" enterkeyhint="search" aria-label="Question"><button id="go">Search</button></form>
+    <nav><button data-v="search" aria-pressed="true">Answers</button><button data-v="toc" aria-pressed="false">Sections</button><button data-v="lib" aria-pressed="false">PDF</button></nav>
+  </div>
+</header>
+
+<style>
+main{padding:18px 0 60px}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:28px 20px;text-align:center;background:var(--card)}
+.drop h2{font-size:24px;line-height:1.15;margin:0 0 8px}
+.pick{display:inline-flex;align-items:center;justify-content:center;background:var(--red);color:#fff;border:0;font-weight:600;padding:0 22px;border-radius:12px;min-height:50px;margin-top:10px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:14px 0 6px}.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
+.lead{font-size:13px;color:var(--mut);margin:0 0 10px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px;background:var(--bg)}
+.card.best{border:2px solid var(--red)}
+.meta{display:flex;align-items:baseline;gap:10px;font-size:13px;color:var(--mut);margin-bottom:6px}
+.meta b{color:var(--red);font-size:14px;white-space:nowrap}
+.sec{font-weight:600;font-size:14px;color:var(--ink);flex:1;overflow-wrap:anywhere}
+.txt{white-space:pre-line;font-size:16px;overflow-wrap:anywhere}
+.best .txt{font-size:17px}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.acts button{min-height:40px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.chips button{min-height:38px;font-size:14px;border-radius:999px}
+.empty{padding:20px 0}
+.toc a{display:flex;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.toc a span{flex:1}.toc a b{color:var(--red);font-weight:600;white-space:nowrap}
+#tf{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;background:var(--bg);margin-bottom:8px}
+</style>
+<main class="wrap" id="main" aria-live="polite"></main>
+
+<style>
+#pv{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;flex-direction:column}
+#pv.on{display:flex}
+.pvh{display:flex;align-items:center;gap:8px;padding:8px max(4vw,12px);border-bottom:1px solid var(--line)}
+.pvh b{flex:1;font-size:16px}
+.pvb{flex:1;overflow:auto;padding:12px max(4vw,12px) 40px}
+.pvb canvas{width:100%;max-width:760px;display:block;margin:0 auto;border:1px solid var(--line);background:#fff}
+.pvb.big canvas{width:220%;max-width:none}
+.pvb .txt{max-width:760px;margin:0 auto}
+</style>
+<div id="pv" role="dialog" aria-modal="true" aria-labelledby="pvt">
+  <div class="pvh"><button id="pp" aria-label="Previous page">‹</button><b id="pvt">Page</b><button id="pn" aria-label="Next page">›</button><button id="pz" aria-pressed="false">Zoom</button><button id="px">Close</button></div>
+  <div class="pvb" id="pvb"></div>
+</div>
+<input type="file" id="file" accept="application/pdf,.pdf" hidden>
+
+<script src="core.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const main = $('#main');
+let idx = null, passages = null, meta = null, pdfBlob = null, pdfDoc = null, view = 'search', lastQ = '', pvPage = 1;
+
+/* ---------- storage (IndexedDB, best effort) ---------- */
+function db() {
+  return new Promise((ok, no) => { try { const r = indexedDB.open('mapar-search', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+}
+async function put(k, v) { const d = await db(); return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = () => no(t.error); t.onabort = () => no(t.error); }); }
+async function get(k) { const d = await db(); return new Promise((ok, no) => { const r = d.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function del(k) { const d = await db(); return new Promise(ok => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = ok; t.onerror = ok; }); }
+
+/* ---------- pdf.js, loaded only when needed ---------- */
+let libP = null;
+function lib() {
+  if (!libP) libP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'pdf.min.js'; s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js'; ok(pdfjsLib); }; s.onerror = () => no(new Error('Could not load the PDF reader')); document.head.appendChild(s); });
+  return libP;
+}
+async function openPdf(blob) {
+  const L = await lib();
+  // read the file in slices so a 200+ MB PDF never sits in memory at once
+  const head = new Uint8Array(await blob.slice(0, 1 << 16).arrayBuffer());
+  const tr = new L.PDFDataRangeTransport(blob.size, head);
+  tr.requestDataRange = (b, e) => { blob.slice(b, e).arrayBuffer().then(buf => tr.onDataRange(b, new Uint8Array(buf))); };
+  return L.getDocument({ range: tr, length: blob.size, disableAutoFetch: true, disableStream: true, isEvalSupported: false, standardFontDataUrl: 'standard_fonts/' }).promise;
+}
+
+/* ---------- import ---------- */
+async function importPdf(file) {
+  view = 'lib'; setNav();
+  main.innerHTML = `<div class="drop"><h2>Reading ${esc(file.name)}</h2><p class="mut" id="st">Opening the PDF…</p><div class="bar"><i id="pg"></i></div><p class="lead">Keep this screen open. Text is read on your phone; nothing is sent anywhere.</p></div>`;
+  try {
+    const doc = await openPdf(file), N = doc.numPages, pages = [];
+    for (let n = 1; n <= N; n++) {
+      const pg = await doc.getPage(n), tc = await pg.getTextContent();
+      const lines = []; let cur = '';
+      for (const it of tc.items) { if (it.str === undefined) continue; cur += it.str; if (it.hasEOL) { lines.push(cur); cur = ''; } }
+      if (cur) lines.push(cur);
+      pages.push({ n, lines }); pg.cleanup();
+      if (n % 5 === 0 || n === N) { $('#st').textContent = `Reading page ${n} of ${N}`; $('#pg').style.width = (100 * n / N) + '%'; await new Promise(r => setTimeout(r)); }
+    }
+    pdfDoc = doc; pdfBlob = file;
+    const ps = Core.buildPassages(pages);
+    if (!ps.length) throw new Error('No text found in this PDF (it may be scanned images only).');
+    load(ps, { name: file.name, pages: N, size: file.size, when: new Date().toLocaleDateString() });
+    $('#st').textContent = 'Saving on this device…';
+    let saved = 'text';
+    try { await put('passages', Core.pack(ps)); await put('meta', meta); } catch (e) { saved = 'none'; }
+    if (saved === 'text') { try { await put('pdf', file); saved = 'all'; } catch (e) {} }
+    meta.saved = saved; try { await put('meta', meta); } catch (e) {}
+    view = 'search'; setNav(); render();
+  } catch (e) {
+    main.innerHTML = `<div class="drop"><h2>That didn't work</h2><p class="mut">${esc(e.message || e)}</p><button class="pick" id="again">Choose the PDF again</button></div>`;
+    $('#again').onclick = () => $('#file').click();
+  }
+}
+function load(ps, m) { passages = ps; idx = Core.buildIndex(ps); meta = m; $('#src').textContent = `${m.name.replace(/\.pdf$/i, '')} · ${m.pages} p.`; }
+
+/* ---------- search + render ---------- */
+function hilite(text, terms) {
+  return text.split(/([A-Za-zÀ-ÿœŒæÆ0-9]+)/).map((w, i) => {
+    if (i % 2 === 0) return esc(w);
+    const st = Core.stem(Core.fold(w));
+    return terms.some(t => st === t || (t.length >= 4 && st.startsWith(t)) || (st.length >= 4 && t.startsWith(st))) ? `<mark>${esc(w)}</mark>` : esc(w);
+  }).join('');
+}
+function card(h, terms, best) {
+  return `<article class="card${best ? ' best' : ''}"><div class="meta"><b>p. ${h.p}</b><span class="sec">${esc(h.t)}</span></div><div class="txt">${hilite(h.x, terms)}</div><div class="acts"><button data-page="${h.p}">Open page ${h.p}</button></div></article>`;
+}
+function examples() {
+  const ex = ['arrêt cardiaque enfant', 'dose dantrolène', 'choc anaphylactique adrénaline', 'intubation difficile', 'prévention NVPO', 'jeûne préopératoire'];
+  return `<div class="chips">${ex.map(e => `<button data-q="${esc(e)}">${esc(e)}</button>`).join('')}</div>`;
+}
+function recent() { try { return JSON.parse(localStorage.getItem('mapar-recent') || '[]'); } catch (e) { return []; } }
+function remember(q) { try { const r = [q, ...recent().filter(x => x !== q)].slice(0, 8); localStorage.setItem('mapar-recent', JSON.stringify(r)); } catch (e) {} }
+
+function renderSearch() {
+  if (!idx) return renderLib();
+  if (!lastQ) {
+    const r = recent();
+    main.innerHTML = `<p class="lead">Type a question or a few key words in French. Results come only from your PDF, with the page they are on.</p>${examples()}${r.length ? `<p class="lead">Recent</p><div class="chips">${r.map(e => `<button data-q="${esc(e)}">${esc(e)}</button>`).join('')}</div>` : ''}`;
+    return;
+  }
+  const { terms, hits } = Core.search(idx, lastQ, 40);
+  const per = {}, list = hits.filter(h => (per[h.p] = (per[h.p] || 0) + 1) <= 2).slice(0, 12);
+  if (!list.length) { main.innerHTML = `<div class="empty"><p><b>Nothing in the PDF matches “${esc(lastQ)}”.</b></p><p class="mut">Try other words, the French term, or an abbreviation used in the book (e.g. ACR, NVPO, ALR).</p>${examples()}</div>`; return; }
+  const pages = [...new Set(list.map(h => h.p))];
+  main.innerHTML = `<p class="lead">Most relevant passage for “${esc(lastQ)}”. Found on ${pages.length} page${pages.length > 1 ? 's' : ''}: ${pages.slice(0, 8).map(p => 'p. ' + p).join(', ')}</p>`
+    + card(list[0], terms, true) + (list.length > 1 ? `<p class="lead" style="margin-top:18px">Other passages</p>` + list.slice(1).map(h => card(h, terms)).join('') : '');
+}
+function renderToc() {
+  if (!idx) return renderLib();
+  const seen = new Map();
+  for (const p of passages) { const k = p.t.replace(/ \(suite\)$/, ''); if (!/^Page \d/.test(k) && !seen.has(k)) seen.set(k, p.p); }
+  const rows = [...seen].sort((a, b) => a[1] - b[1]);
+  main.innerHTML = `<input id="tf" type="search" placeholder="Filter ${rows.length} sections" aria-label="Filter sections"><div class="toc" id="tl"></div>`;
+  const draw = f => { const ff = Core.fold(f); $('#tl').innerHTML = rows.filter(r => !ff || Core.fold(r[0]).includes(ff)).slice(0, 300).map(r => `<a href="#" data-page="${r[1]}"><span>${esc(r[0])}</span><b>p. ${r[1]}</b></a>`).join('') || '<p class="mut">No section matches.</p>'; };
+  draw(''); $('#tf').oninput = e => draw(e.target.value);
+}
+function renderLib() {
+  if (!idx) {
+    main.innerHTML = `<div class="drop"><h2>Add your PDF</h2><p class="mut">Choose MAPAR 2022 (or any text PDF). It is read once on this device and becomes the only source for every answer.</p><button class="pick" id="pick">Choose PDF</button><p class="lead" style="margin-top:14px">A large book takes a minute or two.</p></div>`;
+    $('#pick').onclick = () => $('#file').click(); return;
+  }
+  const s = { all: 'Text and page images are saved on this device.', text: 'Search text is saved on this device. To see page images after a restart, choose the PDF again.', none: 'This browser did not allow saving, so you will need to choose the PDF again next time.' }[meta.saved || 'text'];
+  main.innerHTML = `<div class="card"><div class="meta"><b>Source</b></div><p style="margin:0 0 6px"><b>${esc(meta.name)}</b></p><p class="mut" style="margin:0">${meta.pages} pages · ${passages.length} passages · added ${esc(meta.when)}</p><p class="mut">${s}</p><div class="acts"><button id="re">Replace PDF</button><button id="rm">Remove from device</button></div></div>`;
+  $('#re').onclick = () => $('#file').click();
+  $('#rm').onclick = async () => { if ($('#rm').dataset.sure) { await del('passages'); await del('meta'); await del('pdf'); idx = passages = meta = pdfBlob = pdfDoc = null; $('#src').textContent = 'No PDF yet'; render(); } else { $('#rm').dataset.sure = 1; $('#rm').textContent = 'Tap again to remove'; } };
+}
+function render() { ({ search: renderSearch, toc: renderToc, lib: renderLib })[view](); }
+function setNav() { document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === view)); }
+
+/* ---------- page viewer ---------- */
+async function showPage(n) {
+  if (!meta) return;
+  pvPage = Math.max(1, Math.min(meta.pages, n));
+  $('#pv').classList.add('on'); $('#pvt').textContent = `Page ${pvPage} / ${meta.pages}`;
+  const body = $('#pvb');
+  const text = passages.filter(p => p.p === pvPage).map(p => p.x);
+  // passages overlap by two lines; show page text without repeats
+  const lines = []; text.forEach(t => t.split('\n').forEach(l => { if (lines[lines.length - 1] !== l && lines[lines.length - 2] !== l) lines.push(l); }));
+  const fallback = `<div class="txt">${esc(lines.join('\n')) || '<span class="mut">No text on this page.</span>'}</div>`;
+  try {
+    if (!pdfDoc) { if (!pdfBlob) pdfBlob = await get('pdf').catch(() => null); if (pdfBlob) pdfDoc = await openPdf(pdfBlob); }
+  } catch (e) { pdfDoc = null; }
+  if (!pdfDoc) { body.innerHTML = `<p class="lead">Page text (choose the PDF again in the PDF tab to see the page image).</p>` + fallback; return; }
+  body.innerHTML = '<p class="mut">Loading page…</p>';
+  try {
+    const pg = await pdfDoc.getPage(pvPage), w = Math.min(body.clientWidth - 24, 760), v1 = pg.getViewport({ scale: 1 });
+    const scale = w / v1.width * Math.min(3, (window.devicePixelRatio || 1) * 1.5), vp = pg.getViewport({ scale });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    if (n !== pvPage && pvPage !== Math.max(1, Math.min(meta.pages, n))) return;
+    body.innerHTML = ''; body.appendChild(c); body.scrollTop = 0;
+  } catch (e) { body.innerHTML = fallback; }
+}
+
+/* ---------- events ---------- */
+$('#f').onsubmit = e => { e.preventDefault(); lastQ = $('#q').value.trim(); if (lastQ) remember(lastQ); view = 'search'; setNav(); render(); $('#q').blur(); window.scrollTo(0, 0); };
+$('#q').oninput = () => { if (!$('#q').value) { lastQ = ''; if (view === 'search') render(); } };
+document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; setNav(); render(); } };
+main.onclick = e => {
+  const q = e.target.closest('[data-q]'); if (q) { $('#q').value = q.dataset.q; $('#f').requestSubmit ? $('#f').requestSubmit() : $('#f').onsubmit(new Event('submit')); return; }
+  const p = e.target.closest('[data-page]'); if (p) { e.preventDefault(); showPage(+p.dataset.page); }
+};
+$('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importPdf(f); };
+$('#px').onclick = () => $('#pv').classList.remove('on');
+$('#pz').onclick = () => { const on = $('#pvb').classList.toggle('big'); $('#pz').setAttribute('aria-pressed', on); };
+$('#pp').onclick = () => showPage(pvPage - 1);
+$('#pn').onclick = () => showPage(pvPage + 1);
+document.addEventListener('keydown', e => { if (!$('#pv').classList.contains('on')) return; if (e.key === 'Escape') $('#px').click(); if (e.key === 'ArrowLeft') showPage(pvPage - 1); if (e.key === 'ArrowRight') showPage(pvPage + 1); });
+
+/* ---------- offline ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+/* ---------- start ---------- */
+(async () => {
+  main.innerHTML = '<p class="mut">Opening…</p>';
+  try { const s = await get('passages'), m = await get('meta'); if (s && m) load(Core.unpack(s), m); } catch (e) {}
+  if (!idx) view = 'lib';
+  setNav(); render();
+})();
+}
+</script>
+</body>
+</html>
